@@ -1,6 +1,7 @@
 """Rysuje wykresy z danych w data/:
   wykres.png        – ceny monet u dealerów
-  wykres_spot.png   – cena monety 1 oz vs spot srebra oraz ich stosunek
+  wykres_spot.png   – srebrna moneta 1 oz vs spot srebra oraz ich stosunek
+  wykres_zloto.png  – złota moneta 1 oz (np. Krugerrand) vs spot złota oraz ich stosunek
 """
 import csv
 from collections import defaultdict
@@ -15,6 +16,7 @@ import matplotlib.pyplot as plt
 KATALOG = Path(__file__).parent
 CENY = KATALOG / "data" / "ceny.csv"
 SPOT = KATALOG / "data" / "spot.csv"
+SPOT_ZLOTO = KATALOG / "data" / "spot_zloto.csv"
 STYLE = ["-", "--", ":", "-."]
 
 
@@ -27,10 +29,10 @@ def wczytaj_ceny():
     return serie
 
 
-def wczytaj_spot():
+def wczytaj_spot(plik):
     spot = {}
-    if SPOT.exists():
-        with SPOT.open(encoding="utf-8") as f:
+    if plik.exists():
+        with plik.open(encoding="utf-8") as f:
             for w in csv.DictReader(f):
                 spot[datetime.strptime(w["data"], "%Y-%m-%d")] = float(w["spot_pln_oz"])
     return spot
@@ -63,11 +65,11 @@ def wykres_cen(serie):
     print("Zapisano wykres.png")
 
 
-def wykres_spot(serie, spot, uncje):
-    if not spot:
-        print("Brak danych spot – pomijam wykres_spot.png")
-        return
+def wykres_spot(serie, spot, uncje, plik, metal="srebra"):
     jednouncjowe = {k: v for k, v in serie.items() if uncje.get(k[1], 1) == 1}
+    if not spot or not jednouncjowe:
+        print(f"Brak danych – pomijam {plik}")
+        return
     style = styl_sklepu(jednouncjowe)
 
     fig, (gora, dol) = plt.subplots(2, 1, figsize=(10, 8), dpi=120, sharex=True,
@@ -75,7 +77,7 @@ def wykres_spot(serie, spot, uncje):
 
     xs = sorted(spot)
     gora.plot(xs, [spot[d] for d in xs], color="black", linewidth=2.4,
-              label="Spot srebra (giełda), zł/oz")
+              label=f"Spot {metal} (giełda), zł/oz")
     for (sklep, produkt), punkty in sorted(jednouncjowe.items()):
         x = sorted(punkty)
         linia, = gora.plot(x, [punkty[d] for d in x], style[sklep], marker="o", markersize=3,
@@ -84,29 +86,34 @@ def wykres_spot(serie, spot, uncje):
         dol.plot(wspolne, [punkty[d] / spot[d] for d in wspolne], style[sklep], marker="o",
                  markersize=3, linewidth=1.6, color=linia.get_color())
 
-    gora.set_title("Moneta 1 oz a cena spot srebra")
+    gora.set_title(f"Moneta 1 oz a cena spot {metal}")
     gora.set_ylabel("zł")
     gora.legend(fontsize=8, loc="upper left")
     dol.axhline(1, color="black", linewidth=1)
     dol.set_ylabel("cena monety ÷ spot")
-    dol.set_title("Stosunek ceny monety do spotu (1,30 = moneta o 30% droższa niż srebro na giełdzie)",
+    dol.set_title(f"Stosunek ceny monety do spotu (1,05 = moneta o 5% droższa niż {metal[:-1]}o na giełdzie)",
                   fontsize=9)
     for ax in (gora, dol):
         formatuj_os(ax)
     fig.autofmt_xdate()
     fig.tight_layout()
-    fig.savefig(KATALOG / "wykres_spot.png")
+    fig.savefig(KATALOG / plik)
     plt.close(fig)
-    print("Zapisano wykres_spot.png")
+    print(f"Zapisano {plik}")
 
 
 def main():
     import yaml
     produkty = yaml.safe_load((KATALOG / "produkty.yaml").read_text(encoding="utf-8"))["produkty"]
     uncje = {p["nazwa"]: p.get("uncje", 1) for p in produkty}
+    metal = {p["nazwa"]: p.get("metal", "srebro") for p in produkty}
     serie = wczytaj_ceny()
-    wykres_cen(serie)
-    wykres_spot(serie, wczytaj_spot(), uncje)
+    srebrne = {k: v for k, v in serie.items() if metal.get(k[1], "srebro") == "srebro"}
+    zlote = {k: v for k, v in serie.items() if metal.get(k[1]) == "zloto"}
+    if srebrne:
+        wykres_cen(srebrne)
+    wykres_spot(srebrne, wczytaj_spot(SPOT), uncje, "wykres_spot.png", "srebra")
+    wykres_spot(zlote, wczytaj_spot(SPOT_ZLOTO), uncje, "wykres_zloto.png", "złota")
 
 
 if __name__ == "__main__":
