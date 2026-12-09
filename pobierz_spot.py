@@ -1,0 +1,68 @@
+"""Pobiera giełdową cenę spot srebra w PLN za uncję i dopisuje ją do data/spot.csv.
+
+Źródła (po kolei, pierwsze działające wygrywa):
+  1. Stooq – notowanie XAGPLN (srebro w złotych za uncję)
+  2. Yahoo Finance (kontrakt na srebro SI=F, USD/oz) × kurs USD z NBP
+"""
+import csv
+import sys
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+KATALOG = Path(__file__).parent
+PLIK_CSV = KATALOG / "data" / "spot.csv"
+KOLUMNY = ["data", "godzina", "spot_pln_oz", "zrodlo"]
+NAGLOWKI = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/131.0"}
+
+
+def ze_stooq() -> float:
+    r = requests.get("https://stooq.pl/q/l/?s=xagpln&f=sd2t2c&h&e=csv",
+                     headers=NAGLOWKI, timeout=30)
+    r.raise_for_status()
+    wiersze = list(csv.DictReader(r.text.splitlines()))
+    cena = float(wiersze[0]["Close"])  # "N/D" -> ValueError
+    if not 20 < cena < 5000:
+        raise ValueError(f"podejrzana cena {cena}")
+    return cena
+
+
+def z_yahoo_i_nbp() -> float:
+    r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/SI=F",
+                     headers=NAGLOWKI, timeout=30)
+    r.raise_for_status()
+    usd_oz = float(r.json()["chart"]["result"][0]["meta"]["regularMarketPrice"])
+    r = requests.get("https://api.nbp.pl/api/exchangerates/rates/a/usd/?format=json", timeout=30)
+    r.raise_for_status()
+    usd_pln = float(r.json()["rates"][0]["mid"])
+    return usd_oz * usd_pln
+
+
+def main() -> int:
+    for nazwa, funkcja in [("stooq XAGPLN", ze_stooq), ("Yahoo SI=F x NBP USD", z_yahoo_i_nbp)]:
+        try:
+            spot = funkcja()
+            break
+        except Exception as e:  # noqa: BLE001 – próbujemy kolejnego źródła
+            print(f"Źródło {nazwa} nie działa: {e}", file=sys.stderr)
+    else:
+        print("BŁĄD: nie udało się pobrać ceny spot", file=sys.stderr)
+        return 1
+
+    teraz = datetime.now(ZoneInfo("Europe/Warsaw"))
+    PLIK_CSV.parent.mkdir(exist_ok=True)
+    nowy = not PLIK_CSV.exists()
+    with PLIK_CSV.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=KOLUMNY)
+        if nowy:
+            w.writeheader()
+        w.writerow({"data": teraz.strftime("%Y-%m-%d"), "godzina": teraz.strftime("%H:%M"),
+                    "spot_pln_oz": f"{spot:.2f}", "zrodlo": nazwa})
+    print(f"OK    spot srebra: {spot:.2f} zł/oz ({nazwa})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

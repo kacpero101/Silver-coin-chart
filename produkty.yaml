@@ -1,0 +1,23 @@
+# Lista monet do śledzenia.
+# Żeby dodać monetę: skopiuj blok, wklej adres strony produktu ze sklepu i nadaj krótką nazwę.
+# "nazwa" powinna być taka sama w obu sklepach dla tej samej monety –
+# wtedy na wykresie łatwo porównać ceny.
+# "uncje" – ile uncji srebra ma moneta (domyślnie 1). Na wykresie ze spotem są tylko monety 1 oz.
+
+produkty:
+  - sklep: Mennica Skarbowa
+    nazwa: Wiedeński Filharmonik 1 oz
+    uncje: 1
+    url: https://mennicaskarbowa.pl/srebrne-monety/1744-srebrna-moneta-wiedenscy-filharmonicy-1-uncja-vat-23-wysylka-24-h.html
+
+  # - sklep: Mennica Skarbowa
+  #   nazwa: Liść Klonowy 1 oz
+  #   url: WKLEJ_ADRES_STRONY_PRODUKTU
+
+  # - sklep: Goldenmark
+  #   nazwa: Wiedeński Filharmonik 1 oz
+  #   url: WKLEJ_ADRES_STRONY_PRODUKTU
+
+  # - sklep: Goldenmark
+  #   nazwa: Liść Klonowy 1 oz
+  #   url: WKLEJ_ADRES_STRONY_PRODUKTU
