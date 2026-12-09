@@ -3,14 +3,17 @@
 Źródła (po kolei, pierwsze działające wygrywa):
   1. Stooq – notowanie XAGPLN (srebro w złotych za uncję)
   2. Yahoo Finance (kontrakt na srebro SI=F, USD/oz) × kurs USD z NBP
+  3. Kurs srebra podawany na stronie produktu Mennicy Skarbowej
 """
 import csv
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+import yaml
 
 KATALOG = Path(__file__).parent
 PLIK_CSV = KATALOG / "data" / "spot.csv"
@@ -40,8 +43,23 @@ def z_yahoo_i_nbp() -> float:
     return usd_oz * usd_pln
 
 
+def z_mennicy_skarbowej() -> float:
+    produkty = yaml.safe_load((KATALOG / "produkty.yaml").read_text(encoding="utf-8"))["produkty"]
+    url = next(p["url"] for p in produkty if "mennicaskarbowa" in p["url"])
+    r = requests.get(url, headers=NAGLOWKI, timeout=30)
+    r.raise_for_status()
+    tekst = re.sub(r"<[^>]+>", " ", r.text)
+    tekst = re.sub(r"\s+", " ", tekst.replace("&nbsp;", " "))
+    m = re.search(r"(?:Srebro|Silver)\D{0,80}?(\d[\d ]*[.,]\d{2})\s*PLN\s*/\s*uncj", tekst)
+    if not m:
+        raise ValueError("nie znaleziono kursu srebra na stronie")
+    return float(m.group(1).replace(" ", "").replace(",", "."))
+
+
 def main() -> int:
-    for nazwa, funkcja in [("stooq XAGPLN", ze_stooq), ("Yahoo SI=F x NBP USD", z_yahoo_i_nbp)]:
+    zrodla = [("stooq XAGPLN", ze_stooq), ("Yahoo SI=F x NBP USD", z_yahoo_i_nbp),
+              ("kurs Mennicy Skarbowej", z_mennicy_skarbowej)]
+    for nazwa, funkcja in zrodla:
         try:
             spot = funkcja()
             break
