@@ -4,7 +4,7 @@
 """
 import csv
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import matplotlib
@@ -57,7 +57,7 @@ def wykres_spot(serie, spot, uncje, plik, metal="srebra"):
                                     gridspec_kw={"height_ratios": [3, 2]})
 
     xs = sorted(spot)
-    gora.plot(xs, [spot[d] for d in xs], color="black", linewidth=2.4,
+    gora.plot(xs, [spot[d] for d in xs], color="black", linewidth=2.4, marker="o", markersize=4,
               label=f"Spot {metal} (giełda), zł/oz")
     for (sklep, produkt), punkty in sorted(jednouncjowe.items()):
         x = sorted(punkty)
@@ -76,6 +76,11 @@ def wykres_spot(serie, spot, uncje, plik, metal="srebra"):
                   fontsize=9)
     for ax in (gora, dol):
         formatuj_os(ax)
+    # przy małej liczbie dni oś czasu ma pokazywać tylko te dni, a nie kilka lat
+    wszystkie = set(xs) | {d for p in jednouncjowe.values() for d in p}
+    if max(wszystkie) - min(wszystkie) < timedelta(days=14):
+        gora.set_xlim(min(wszystkie) - timedelta(days=3), max(wszystkie) + timedelta(days=3))
+        gora.xaxis.set_major_locator(mdates.DayLocator())
     fig.autofmt_xdate()
     fig.tight_layout()
     fig.savefig(KATALOG / plik)
