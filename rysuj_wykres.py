@@ -1,6 +1,5 @@
 """Rysuje wykresy z danych w data/:
-  wykres.png        – ceny monet u dealerów
-  wykres_spot.png   – srebrna moneta 1 oz vs spot srebra oraz ich stosunek
+  wykres_srebro.png – srebrna moneta 1 oz vs spot srebra oraz ich stosunek
   wykres_zloto.png  – złota moneta 1 oz (np. Krugerrand) vs spot złota oraz ich stosunek
 """
 import csv
@@ -45,24 +44,6 @@ def styl_sklepu(serie):
 def formatuj_os(ax):
     ax.grid(alpha=0.3)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m.%y"))
-
-
-def wykres_cen(serie):
-    style = styl_sklepu(serie)
-    fig, ax = plt.subplots(figsize=(10, 5.5), dpi=120)
-    for (sklep, produkt), punkty in sorted(serie.items()):
-        x = sorted(punkty)
-        ax.plot(x, [punkty[d] for d in x], style[sklep], marker="o", markersize=3,
-                linewidth=1.8, label=f"{produkt} – {sklep}")
-    ax.set_title("Cena sprzedaży srebrnych monet u dealerów")
-    ax.set_ylabel("zł za sztukę")
-    formatuj_os(ax)
-    fig.autofmt_xdate()
-    ax.legend(fontsize=8, loc="upper left")
-    fig.tight_layout()
-    fig.savefig(KATALOG / "wykres.png")
-    plt.close(fig)
-    print("Zapisano wykres.png")
 
 
 def wykres_spot(serie, spot, uncje, plik, metal="srebra"):
@@ -110,9 +91,7 @@ def main():
     serie = wczytaj_ceny()
     srebrne = {k: v for k, v in serie.items() if metal.get(k[1], "srebro") == "srebro"}
     zlote = {k: v for k, v in serie.items() if metal.get(k[1]) == "zloto"}
-    if srebrne:
-        wykres_cen(srebrne)
-    wykres_spot(srebrne, wczytaj_spot(SPOT), uncje, "wykres_spot.png", "srebra")
+    wykres_spot(srebrne, wczytaj_spot(SPOT), uncje, "wykres_srebro.png", "srebra")
     wykres_spot(zlote, wczytaj_spot(SPOT_ZLOTO), uncje, "wykres_zloto.png", "złota")
 
 
