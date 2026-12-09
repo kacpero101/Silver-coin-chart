@@ -6,9 +6,14 @@
 
 produkty:
   - sklep: Mennica Skarbowa
-    nazwa: Wiedeński Filharmonik 1 oz
+    nazwa: Australijski Kangur 1 oz
     uncje: 1
-    url: https://mennicaskarbowa.pl/srebrne-monety/1744-srebrna-moneta-wiedenscy-filharmonicy-1-uncja-vat-23-wysylka-24-h.html
+    url: https://www.mennicaskarbowa.pl/srebrne-monety/1713-srebrna-moneta-australijski-kangur-1-uncja-wysylka-24-h.html
+  - sklep: Mennica Skarbowa
+    nazwa: Krugerrand 1 oz
+    metal: zloto
+    uncje: 1
+    url: https://mennicaskarbowa.pl/zlote-monety/3654-zlota-moneta-krugerrand-1-uncja-rozne-roczniki.html
 
   # - sklep: Mennica Skarbowa
   #   nazwa: Liść Klonowy 1 oz
