@@ -1,9 +1,11 @@
 """Pobiera giełdową cenę spot srebra w PLN za uncję i dopisuje ją do data/spot.csv.
 
 Źródła (po kolei, pierwsze działające wygrywa):
-  1. Stooq – notowanie XAGPLN (srebro w złotych za uncję)
-  2. Yahoo Finance (kontrakt na srebro SI=F, USD/oz) × kurs USD z NBP
-  3. Kurs srebra podawany na stronie produktu Mennicy Skarbowej
+  1. Swissquote (publiczny kurs XAG/USD) × kurs USD z NBP
+  2. gold-api.com (XAG w USD) × kurs USD z NBP
+  3. Stooq – notowanie XAGPLN (srebro w złotych za uncję)
+  4. Yahoo Finance (kontrakt na srebro SI=F, USD/oz) × kurs USD z NBP
+  5. Kurs srebra podawany na stronie produktu Mennicy Skarbowej
 """
 import csv
 import re
@@ -19,6 +21,33 @@ KATALOG = Path(__file__).parent
 PLIK_CSV = KATALOG / "data" / "spot.csv"
 KOLUMNY = ["data", "godzina", "spot_pln_oz", "zrodlo"]
 NAGLOWKI = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/131.0"}
+
+
+def kurs_usd_nbp() -> float:
+    r = requests.get("https://api.nbp.pl/api/exchangerates/rates/a/usd/?format=json", timeout=30)
+    r.raise_for_status()
+    return float(r.json()["rates"][0]["mid"])
+
+
+def sprawdz(cena: float) -> float:
+    if not 20 < cena < 5000:
+        raise ValueError(f"podejrzana cena {cena}")
+    return cena
+
+
+def ze_swissquote() -> float:
+    r = requests.get("https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD",
+                     headers=NAGLOWKI, timeout=30)
+    r.raise_for_status()
+    ceny = r.json()[0]["spreadProfilePrices"][0]
+    usd_oz = (float(ceny["bid"]) + float(ceny["ask"])) / 2
+    return sprawdz(usd_oz * kurs_usd_nbp())
+
+
+def z_gold_api() -> float:
+    r = requests.get("https://api.gold-api.com/price/XAG", headers=NAGLOWKI, timeout=30)
+    r.raise_for_status()
+    return sprawdz(float(r.json()["price"]) * kurs_usd_nbp())
 
 
 def ze_stooq() -> float:
@@ -57,7 +86,8 @@ def z_mennicy_skarbowej() -> float:
 
 
 def main() -> int:
-    zrodla = [("stooq XAGPLN", ze_stooq), ("Yahoo SI=F x NBP USD", z_yahoo_i_nbp),
+    zrodla = [("Swissquote XAG/USD x NBP", ze_swissquote), ("gold-api XAG x NBP", z_gold_api),
+              ("stooq XAGPLN", ze_stooq), ("Yahoo SI=F x NBP USD", z_yahoo_i_nbp),
               ("kurs Mennicy Skarbowej", z_mennicy_skarbowej)]
     for nazwa, funkcja in zrodla:
         try:
